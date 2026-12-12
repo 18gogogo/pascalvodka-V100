@@ -27,12 +27,13 @@ if (Test-Path $proxy) {
     Fail 'd3d12.dll beside vodka.exe (mesh-shader proxy)' 're-extract the release ZIP; without it the world renders almost empty'
 }
 
-# 3. the patch's own folder, also beside the exe; the proxy looks for tools\
-#    next to itself, so either layout is accepted
-$conv = @((Join-Path $root 'tools\meshemu-conv.exe'), (Join-Path $root 'meshemu\tools\meshemu-conv.exe')) |
-    Where-Object { Test-Path $_ } | Select-Object -First 1
-if ($conv) { Pass ('converter: ' + $conv.Replace($root + '\', '')) }
-else { Fail 'meshemu-conv.exe (tools\ or meshemu\tools\)' 're-extract the release ZIP; without its converter the proxy skips every mesh draw' }
+# 3. the proxy beside vodka.exe looks for the converter in its own tools\ folder.
+$converter = 'tools\meshemu-conv.exe'
+if (Test-Path -LiteralPath (Join-Path $root $converter) -PathType Leaf) {
+    Pass "converter: $converter"
+} else {
+    Fail $converter 're-extract the release ZIP so tools\ is beside d3d12.dll'
+}
 
 # 4. the indirect-light stand-in: without it interiors are dark
 if (Test-Path (Join-Path $root 'ambient-live.txt')) { Pass 'ambient-live.txt (indirect light)' }
