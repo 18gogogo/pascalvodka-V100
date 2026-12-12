@@ -206,20 +206,8 @@ fn stats() -> &'static Mutex<Stats> {
     STATS.get_or_init(Mutex::default)
 }
 
-/// The console decoder still applies its older DLSS-only offset. Recover
-/// the title's own bias before applying this module's policy: its LOD bias
-/// (word 11) plus its secondary LOD bias (word 12), where the title writes
-/// its upscaler's bias (Darp acf12ab2). Word 11 alone sampled every texture
-/// one to two levels coarser than the title asks under any upscaler.
-fn console_desc(words: &[u32; 27]) -> D3D12_SAMPLER_DESC {
-    let mut desc = crate::sampler::console(words);
-    desc.MipLODBias =
-        crate::sampler::level_bias(f32::from_bits(words[11]), f32::from_bits(words[12]));
-    desc
-}
-
 pub(crate) fn adjust_console(words: &[u32; 27]) -> D3D12_SAMPLER_DESC {
-    adjust(console_desc(words))
+    adjust(crate::sampler::console(words))
 }
 
 /// The sampler the title made, with the switch's offset on its bias. Off (the
@@ -265,23 +253,7 @@ mod tests {
         w[3] = 2; // linear mips
         w[10] = 1000.0f32.to_bits();
         words(&mut w);
-        console_desc(&w)
-    }
-
-    #[test]
-    fn the_console_path_keeps_the_titles_secondary_bias() {
-        // The title writes its upscaler's bias in word 12 alone; with the
-        // switch off it must reach the host as it came.
-        let d = desc(|w| w[12] = (-1.585f32).to_bits());
-        assert!((d.MipLODBias + 1.585).abs() < 1e-6);
-        assert_eq!(adjust(d).MipLODBias, d.MipLODBias);
-        let d = desc(|w| {
-            w[11] = 0.5f32.to_bits();
-            w[12] = (-1.5f32).to_bits();
-        });
-        assert_eq!(d.MipLODBias, -1.0);
-        // A word-12-free description keeps word 11 alone, as before.
-        assert_eq!(desc(|w| w[11] = 0.25f32.to_bits()).MipLODBias, 0.25);
+        crate::sampler::console(&w)
     }
 
     #[test]

@@ -68,6 +68,16 @@ pub(super) struct OpenQuery {
     ray: [V; 8],
 }
 
+/// Validate, trace and sample the same interval in both traversal paths.
+/// Ordered <= maps -0 to +0 and leaves NaNs for ray_valid to reject.
+pub(super) fn clamp_tmin(s: &mut super::Shader, c: usize, bits: V) -> V {
+    let t = s.m.cast(c, Cast::Bitcast, bits, s.t.f32);
+    let zero = s.m.f32(0);
+    let non_positive = s.m.cmp(c, pred::OLE, t, zero);
+    let zero_bits = s.m.i32(0);
+    s.m.select(c, non_positive, zero_bits, bits)
+}
+
 impl<'a> Lower<'a> {
     /// A synthetic instruction of [`sites`].
     pub(super) fn synthetic(&mut self, inst: &Inst, b: usize, i: usize, s: Synthetic) -> Result<(), Why> {
@@ -233,10 +243,11 @@ impl<'a> Lower<'a> {
             bits.push(self.i32_of(v)?);
         }
         let tmin_bits = match site.tmin {
-            Tmin::Const(f) => self.s.m.i32(f.to_bits()),
+            Tmin::Const(f) => self.s.m.i32(if f <= 0.0 { 0 } else { f.to_bits() }),
             Tmin::Reg { reg, .. } => {
                 let v = inst.read(Reg::V(reg)).ok_or("an unread t min register")?;
-                self.i32_of(v)?
+                let bits = self.i32_of(v)?;
+                clamp_tmin(&mut self.s, self.cur, bits)
             }
         };
         let clamp_tmin = !matches!(site.tmin, Tmin::Const(f) if !f.is_nan() && f >= 0.0 && !f.is_sign_negative());
@@ -258,6 +269,23 @@ impl<'a> Lower<'a> {
     /// non-negative `tmin` so `0.0 <= TMin <= TMax` holds unconditionally (in `self.cur`).
     fn ray_valid(&mut self, tmin: V, clamp_tmin: bool, tmax: V, origin: [V; 3], direction: [V; 3]) -> (V, V) {
         emit_ray_valid(&mut self.s, self.cur, tmin, clamp_tmin, tmax, origin, direction)
+    }
+
+    /// `v`'s bits as an i32 that orders as the float does (in `self.cur`): -0 becomes +0, a
+    /// negative value's magnitude bits are flipped so it sorts below every positive one.
+    fn order_key(&mut self, v: V) -> V {
+        let c = self.cur;
+        let i32t = self.s.t.i32;
+        let bits = self.s.m.cast(c, Cast::Bitcast, v, i32t);
+        let neg_zero = self.s.m.i32((-0.0_f32).to_bits());
+        let zero = self.s.m.i32(0);
+        let is_neg_zero = self.s.m.cmp(c, pred::EQ, bits, neg_zero);
+        let bits = self.s.m.select(c, is_neg_zero, zero, bits);
+        let k31 = self.s.m.i32(31);
+        let sign = self.s.m.bin(c, Bin::AShr, bits, k31);
+        let low = self.s.m.i32(0x7fff_ffff);
+        let flip = self.s.m.bin(c, Bin::And, sign, low);
+        self.s.m.bin(c, Bin::Xor, bits, flip)
     }
 
     /// The root parameter slot and table dword of the structure view the scalar load at
@@ -869,7 +897,8 @@ mod tests {
                 if sm.HighestShaderModel.0 < D3D_SHADER_MODEL_6_6.0 {
                     return Err(format!("SM {:#x} only", sm.HighestShaderModel.0));
                 }
-                Ok(Host { device })
+                // SAFETY: the test's device outlives the host it makes.
+                Ok(unsafe { Host::with_creator(device, crate::emit::host::create_pipeline) })
             }
         }
 

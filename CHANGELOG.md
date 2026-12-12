@@ -1,3 +1,34 @@
+## 0.8.0 - Rebased on VODKA v0.7.0 (Radeon support, background saves, camera controls)
+
+### The rebase
+VODKA v0.7.0 is a large upstream release: experimental Radeon support, background saves, first-person FOV, an ultrawide pass, flight controls, trigger handling, pipeline and memory work, and a shadow fix aimed at exactly our artifact class. This fork takes it whole and re-applies the Pascal work on top.
+
+Conflicts resolved by hand, 61 files (the launcher's rework, the shader TMin clamp, the hitch logger, the sweep of the DirectStorage and xmem reworks):
+- **Device selection is upstream's now.** `select_device` enumerates by DXGI high-performance preference, skips adapters that cannot make a device, and prefers a discrete card, then sets the vendor flags (`set_host_nvidia`, `set_host_amd`, `set_host_rdna2`) before any worker or cache key exists. This fork's `LARP_ADAPTER` override is not carried; the enumeration covers the case it was added for (an iGPU listed first) and Radeon needs the vendor flags more.
+- **Hitch logging stays this fork's.** Upstream replaced the text line with a structured one; this fork's line is what `watch-24-7.ps1` parses for its stall counts, so ours is kept and upstream's `HitchCopies` bookkeeping is kept beside it for the once-a-second copy totals.
+- **Launcher stays ours**: English only, update source pointing here.
+- **The shader's ray validation stays ours** (`emit_ray_valid`, negative `TMin` clamped): upstream's version compares the endpoints' bits, which is a different fix for the same symptom. Upstream's site-level `clamp_tmin` is kept as well.
+- **MVFG stays**: upstream's description match has no MVFG generator, ours does.
+
+### Superseded by upstream (our ports dropped)
+- DirectStorage asking a file's length once (#6267): upstream now caches it at open (`File.length`).
+- DirectStorage naming the file in a failure (#4955): upstream logs the archive's basename.
+- xmem's block-header check: upstream frees only through a live-block registry.
+- The TMin clamp in the seven hand-written ray-query replacements: upstream carries it.
+
+### Taken from upstream, of note here
+- **Shadow quality on 32-lane GPUs**: local ray-traced shadow sample allocation and shadow-mask handling are corrected — the changes target grainy columns and square blocks in shadows.
+- **Radeon support (experimental)**: adapter policy, texture remapping, the car-glass shader on selected RX 6000/7000 cards, and a shader-compiler guard around `amdxc64.dll` read faults. The RX 580 track in ISSUES.md now has upstream work to test against instead of a patch to invent.
+- **Background saves**: writes go to a worker, the game keeps rendering, saves stay ordered and report success after the files are committed.
+- **First-person FOV**, a 3440x1440 resolution entry, ultrawide back-buffer padding, and overlay resizing.
+- **Controls**: keyboard aircraft throttle/pitch/gear, LT/RT held independently (U/O), driving and motorcycle prompt fixes, PlayStation input selection (Auto/Native/SDL), vibration per controller.
+- **Pipeline and memory**: smaller texture blocks under a tight GPU budget, memory-limited background pipeline work, scratch reuse, upload waits bounded.
+- **Streaming**: archive reads retried, short zlib trailers recovered only when the record and checksum verify.
+
+### Kept from 0.7.8
+The sun-shadow tile count and list words, texture D3D12 limits, case-insensitive off words, the sampler's secondary LOD bias (upstream's `sampler::console` now reads only word 11, so `level_bias` is applied there), the slab heap release, the installer converter check, and the contributor files.
+
+
 ## 0.7.8 - Shadow tile counts, texture limits, and the start of the compatibility queue
 
 ### From larp (hand-ported; the upstream patches do not apply to this fork)
@@ -19,7 +50,6 @@
 ### Not taken
 - larp #5963 (pager spin-loop throttle): a 1,228-line rewrite of `pager.rs`. Too large to hand-port safely in one step.
 - larp #4955's `hint` field: this fork has no `failure_hint`; the file identity is added without it.
-
 
 ## 0.7.7 - Seven hand-ported fixes from larp and sousatrashbin
 
