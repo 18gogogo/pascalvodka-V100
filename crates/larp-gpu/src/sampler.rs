@@ -94,8 +94,12 @@ pub(crate) fn level_bias(first: f32, second: f32) -> f32 {
     /// `LOD_BIAS_SEC`'s range: six bits, four of them fraction.
     const SECOND: (f32, f32) = (-2.0, 31.0 / 16.0);
     let number = |v: f32| if v.is_finite() { v } else { 0.0 };
-    let sum = number(first) + number(second).clamp(SECOND.0, SECOND.1);
-    sum.clamp(D3D12_MIP_LOD_BIAS_MIN, D3D12_MIP_LOD_BIAS_MAX)
+    let second = number(second).clamp(SECOND.0, SECOND.1);
+    let first = number(first);
+    // Nothing in the second field: the first is the whole bias, sign of zero
+    // included (a sum would turn -0.0 into +0.0).
+    let total = if second == 0.0 { first } else { first + second };
+    total.clamp(D3D12_MIP_LOD_BIAS_MIN, D3D12_MIP_LOD_BIAS_MAX)
 }
 
 /// The console's sampler description (27 words): flags, magnification,
