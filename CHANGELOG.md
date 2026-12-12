@@ -766,3 +766,6 @@ D3D12 submissions fell from **152.5 to 78 command lists per frame**. Level 1–5
   - `4500–7000` draws: `31.50` → **`35.90 fps`** (+14.0%)
 
 The project is GPL-3.0-or-later and credits VIctory, XCL, Darner, larp (CNF build), and community contributors in the [README](README.md). The source and release archives contain no game files, game code, game assets, or proprietary SDK binaries. See [LICENSE](LICENSE) for the distribution terms.
+
+### The first launch after this build
+The shader translator changed, so every pipeline is re-translated once. With upstream's default worker count that took about 15 minutes on the 5950X here; with `LARP_PIPELINE_WORKERS=24` it took about 6. The tuned launcher sets that and `LARP_PRELOAD_THREADS=16`, and leaves the in-world worker cap at its default. Later launches reuse the cache.
