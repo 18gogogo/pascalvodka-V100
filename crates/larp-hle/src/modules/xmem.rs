@@ -226,6 +226,20 @@ fn layout(size: usize, attributes: u64) -> Option<Layout> {
     Layout::from_size_align(size.checked_add(align)?, align).ok()
 }
 
+/// The layout a header `[size, align]` at a free must describe, if one
+/// [`layout`] could have written: an alignment it can produce (a power of
+/// two, 16 up to 2^31), a size holding that alignment, and a layout the
+/// allocator accepts. A header failing this is not ours (a mismatched or
+/// foreign free), and its size and alignment are not trusted for the
+/// deallocation (larp #4929; upstream now keeps a locked registry of live
+/// blocks instead, which this fork does not take for its cost per call).
+fn header_layout(size: usize, align: usize) -> Option<Layout> {
+    if !align.is_power_of_two() || !(16..=(1usize << 31)).contains(&align) || size < align {
+        return None;
+    }
+    Layout::from_size_align(size, align).ok()
+}
+
 type AllocRoutine = extern "system" fn(usize, u64) -> *mut c_void;
 type FreeRoutine = extern "system" fn(*mut c_void, u64);
 
@@ -332,10 +346,19 @@ pub extern "system" fn XMemFreeDefault(address: *mut c_void, attributes: u64) {
         }
         let user = address.cast::<u8>();
         let [size, align] = user.sub(HEADER).cast::<[usize; 2]>().read();
-        dealloc(
-            user.sub(align),
-            Layout::from_size_align_unchecked(size, align),
-        );
+        // A header no allocation of ours wrote describes no layout to
+        // deallocate with: such a free frees nothing, and the block leaks
+        // rather than being freed with an invented layout.
+        let Some(layout) = header_layout(size, align) else {
+            tracing::warn!(
+                address = format_args!("{address:p}"),
+                size,
+                align,
+                "XMemFreeDefault: block header is not one an allocation wrote, not freed"
+            );
+            return;
+        };
+        dealloc(user.sub(align), layout);
     }
 }
 
@@ -1638,5 +1661,23 @@ mod placeholder_tests {
         assert!(!known.ends(4 * PAGE) && !known.ends(5 * PAGE) && !known.ends(7 * PAGE));
         known.one(6 * PAGE, PAGE);
         assert!(known.starts(6 * PAGE) && known.ends(6 * PAGE) && known.ends(7 * PAGE));
+    }
+
+    /// A free whose header no allocation wrote frees nothing (larp #4929).
+    #[test]
+    fn a_free_with_a_foreign_header_is_refused() {
+        assert!(super::header_layout(1016, 16).is_some());
+        assert!(super::header_layout(1016, 24).is_none(), "not a power of two");
+        assert!(super::header_layout(1016, 8).is_none(), "below the header's alignment");
+        assert!(super::header_layout(8, 16).is_none(), "smaller than its alignment");
+        assert!(super::header_layout(usize::MAX, 1 << 31).is_none(), "no valid layout");
+        let block = XMemAllocDefault(1000, 0);
+        assert!(!block.is_null());
+        XMemFreeDefault(block, 0);
+        // A forged header: freeing it must not reach the allocator.
+        let mut fake = [0usize; 4];
+        fake[0] = 24;
+        fake[1] = 24;
+        XMemFreeDefault(fake[2..].as_mut_ptr().cast(), 0);
     }
 }
