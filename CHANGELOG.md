@@ -1,3 +1,26 @@
+## 0.7.8 - Shadow tile counts, texture limits, and the start of the compatibility queue
+
+### From larp (hand-ported; the upstream patches do not apply to this fork)
+- Shaders: the sun-shadow tile count is written with group-shared adds instead of wave operations (#6164). The wave count returned far fewer tiles per class than were set (120 in classes 0-17 where 1,386 had their bit set), so the list writer's ranges overlapped and the sun showed in a few 16x16 tiles as flickering squares. The tile list is also read and written as `uint` by the count and by the writer (`b8f3f7979d6bbc50`), which used a `float4` view of the same descriptor and converted the packed word. Upstream's `shadow_tile_count` test pins both sides.
+- Textures: a layout request past D3D12's dimension or mip limit is refused at the request (#6288) instead of building an invalid layout that fails later.
+- DirectStorage: a file's length is asked once, at the first read, instead of before every read (#6267). Under Wine that ask is a wineserver round trip the storage workers queue on. A decompression failure now names the file and its size (#4955) instead of only the request.
+- GPU memory: a slab placement drops the heap it moved off after the pool's lock, not under it (#6276).
+- Environment: the readers that take a word beside a value (`LARP_AGILITY=system`, `LARP_FG_HUDLESS=off`) match case-insensitively (#5852), so `OFF` no longer reads as unknown.
+
+### From Darp and the earlier port batch
+- Sampler: the console sampler's secondary LOD bias reaches the host (`acf12ab2`). With FSR on, textures were sampled one to two detail levels blurrier than the title asked.
+- Shader translator: `readfirstlane` picks the upper half with one select (larp #5912).
+- XG: a zero-format 1D tiling probe returns a valid layout (larp #6248).
+
+### Installer and contributing
+- `scripts/check-install.ps1` requires `tools\meshemu-conv.exe`, the path the proxy actually loads. It used to pass when the converter existed only under `meshemu\tools\`, so an install could report OK and then drop every mesh draw.
+- `AGENTS.md`, `ISSUES.md` and two issue forms (hardware compatibility report, port candidate) set out what a report needs, the four validation stages, AI disclosure without credentials, and the rule that reports are read as text and never executed. The README links them.
+
+### Not taken
+- larp #5963 (pager spin-loop throttle): a 1,228-line rewrite of `pager.rs`. Too large to hand-port safely in one step.
+- larp #4955's `hint` field: this fork has no `failure_hint`; the file identity is added without it.
+
+
 ## 0.7.7 - Seven hand-ported fixes from larp and sousatrashbin
 
 ### From larp (hand-ported; the upstream patches do not apply to this fork)
