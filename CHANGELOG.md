@@ -1,3 +1,26 @@
+## 0.7.7 - Seven hand-ported fixes from larp and sousatrashbin
+
+### From larp (hand-ported; the upstream patches do not apply to this fork)
+- Shader translator: an inline float in a 16-bit integer operand is read as its f32 bits (#4916). Changes translated shaders, so the first launch rebuilds the pipeline cache (~53,500 here). The upstream regression test needs a DXIL bitcode reader this fork lacks and is not taken.
+- Textures: each thick 3D depth slab gets its whole mip chain again, as addrlib lays it out (#4123, superseding #1436, which broke clouds upstream). Upstream's exact-offset tests replace this fork's two #1436 tests.
+- GPU memory: pages past the 4 GiB directory offsets stay unmapped instead of getting a truncated offset (#4974). Only the three new tests are taken; the rest test functions this fork does not have.
+- DirectStorage: a file read's range is checked before its size is allocated (#5914), including this fork's side-buffer read path. Test adapted to the two-argument `File::new`.
+- xmem: overflowing physical map sizes are refused (#3944), and a free whose header no allocation wrote is refused (the header check from #4929). Upstream's live-block registry from #4929 is not taken: it adds a global lock to every title allocation and free.
+
+### From sousatrashbin
+- `3df74962` (#249): the `191ecaed66eea3b1` replacement is skipped on NVIDIA drivers 616.x, where it made the shader compiler run out of memory. Drivers outside 616-620 (582.66 here) are unchanged.
+
+### Not taken
+- larp #4620 (heap growth retry): this fork already waits 1 s after `E_OUTOFMEMORY` and retries.
+- Own frame warp (camera late-warp on generated frames) stays on a local branch: it cuts the turn onset from 49-100 ms to 2-25 ms with no frame over 100 ms, but leaves edge smear at the screen sides and trails behind moving traffic.
+- Screen-space reflection fallback stays parked: a night A/B showed no visible difference.
+
+### Verified on a GTX 1080 Ti / 5950X
+- Workspace tests pass except `larp-ultrawide` `output_dump`, which writes to `/tmp` and fails on Windows before and after this change.
+- World entry after a full pipeline rebuild, no device removal or panic, no ERROR lines, `with_miss_form=5`, 1-3 draws dropped per frame of ~3,500-4,100 (pipelines still arriving).
+- 18.7-19.5 fps base at ~3,800 draws, ~75-78 shown with MVFG 4x, in line with 0.7.6. On-foot turn clip: worst frame 100.4 ms, one frame at 100 ms or over, none at 150 ms (0.7.6 in the same kind of run: 102 ms, one frame).
+- Daytime sky and clouds render correctly after the thick 3D layout change.
+
 ## 0.7.6 - Mesh proxy without render-thread freezes
 
 ### From pascal-gtx10
