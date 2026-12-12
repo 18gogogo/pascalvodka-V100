@@ -17,19 +17,30 @@ is waiting for, and what a tester can do next. Read [AGENTS.md](AGENTS.md) for t
 
 ## Ports in the current batch
 
-Everything here is on `port/078` off `main` (0.7.7) until it is validated and released.
+These are in 0.7.8: validated on the GTX 1080 Ti, then released. Later batches start again at Candidate.
 
 | Port | Upstream | Stage | Note |
 |---|---|---|---|
-| Texture sharpness under an upscaler | Darp `acf12ab2` | Candidate | The console sampler's second LOD-bias field now reaches the host. Sampler tests pass. |
-| `readfirstlane` upper half | larp #5912 | Candidate | One of upstream's two sites exists here. No unit test covers it; the in-game run is the check. |
-| Zero-format 1D tiling probe | larp #6248 (`342140d2`) | Candidate | Safety fix; the title never hit it in recent logs. Upstream test included. |
-| Sun shadow tile count and list words | larp #6164 (`eab552ed`) | Candidate | Counts with group-shared adds instead of wave operations, and reads/writes the tile list as `uint`. Fixes shadow lists that overlapped so the sun showed in a few tiles. |
-| Texture D3D12 limits | larp #6288 (`97935c84`) | Candidate | Enforces dimension and mip limits instead of building an invalid layout. |
-| DirectStorage file length | larp #6267 (`3771517c`) | Candidate | HDD track. |
-| DirectStorage failure diagnostics | larp #4955 (`49c242ad`) | Candidate | Names the file in a decompression failure. |
-| GPU memory released after locks | larp #6276 (`134918fa`) | Candidate | Avoids stalling the GPU while a lock is held. |
-| Installer converter check | — | Candidate | The check now requires the converter where the proxy looks, instead of accepting a copy it cannot find. |
+| Texture sharpness under an upscaler | Darp `acf12ab2` | In 0.7.8 | The console sampler's second LOD-bias field now reaches the host. Sampler tests pass. |
+| `readfirstlane` upper half | larp #5912 | In 0.7.8 | One of upstream's two sites exists here. No unit test covers it; the in-game run is the check. |
+| Zero-format 1D tiling probe | larp #6248 (`342140d2`) | In 0.7.8 | Safety fix; the title never hit it in recent logs. Upstream test included. |
+| Sun shadow tile count and list words | larp #6164 (`eab552ed`) | In 0.7.8 | Counts with group-shared adds instead of wave operations, and reads/writes the tile list as `uint`. Fixed shadow lists that overlapped so the sun showed in a few tiles. |
+| Texture D3D12 limits | larp #6288 (`97935c84`) | In 0.7.8 | Enforces dimension and mip limits instead of building an invalid layout. |
+| DirectStorage file length | larp #6267 (`3771517c`) | In 0.7.8 | HDD track. Asked once at the first read. |
+| DirectStorage failure diagnostics | larp #4955 (`49c242ad`) | In 0.7.8 | Names the file and its size in a decompression failure. |
+| GPU memory released after locks | larp #6276 (`134918fa`) | In 0.7.8 | Drops the retired slab heap after the pool's lock. |
+| Case-insensitive off words | larp #5852 (`d2713d0a`) | In 0.7.8 | `OFF` now reads as `off` in the readers that take a sentinel. |
+| Installer converter check | — | In 0.7.8 | The check now requires the converter where the proxy looks, instead of accepting a copy it cannot find. |
+
+### Triaged, not taken yet
+
+| Commit | Why not |
+|---|---|
+| larp #5963 (`4b281624`) pager spin-loop throttle | 1,228-line rewrite of `pager.rs`; too large to port blind. |
+| larp #2027 (`7553af89`) LoadLibraryEx hardening | Touches `kernel.rs` and the HLE host in ways this fork has changed; needs its own validation pass. |
+| larp #3438 (`0d8cd4ec`) kept view second chance | Descriptor bookkeeping; candidate for the next batch with a texture test. |
+| larp #5841 / #1586 (`cf0996a2`) worker panic recovery | Six files across the pipeline; candidate for the next batch. |
+| larp #6271 water fringes, #3784 BCPack decode | Files this fork does not carry (`barriers.rs`, the fast-bcpack crate). |
 
 ## Waiting on hardware
 
