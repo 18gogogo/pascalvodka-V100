@@ -249,6 +249,9 @@ $shaderOutput = Join-Path $repo 'target\shader-replace'
 # Exclude shaders listed in RETIRED (crates/larp-gpu/src/shader_replace.rs) so clean installs
 # do not ship unused graphics-stage replacements or log "is retired" lines on boot (#227).
 $shaderReplaceRs = Get-Content -Raw (Join-Path $repo 'crates\larp-gpu\src\shader_replace.rs')
+# Upstream moved the list into an included file; read it there when it is.
+$retiredFile = Join-Path $repo 'crates\larp-gpu\src\retired_shaders.rs'
+if (Test-Path $retiredFile) { $shaderReplaceRs = Get-Content -Raw $retiredFile }
 # Fail closed if the Rust format changes, even if some entries still look valid.
 $retiredBlocks = [regex]::Matches(($shaderReplaceRs -replace '(?m)//.*$', ''),
     '(?ms)^[ \t]*const RETIRED:\s*&\[&str\]\s*=\s*&\[(.*?)\];')
