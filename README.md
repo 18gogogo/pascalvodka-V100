@@ -250,6 +250,25 @@ Optional environment variables for troubleshooting are listed below. Restart the
 
 Scheduling, pipeline retention and long-frame diagnostics incorporate work from [recompdev/Tequila v0.1.0](https://github.com/recompdev/tequila/tree/b1bafc74a939a183e36f98b175cb277c15a50b1f) under the GNU GPL.
 
+## Compatibility and contributions
+
+The GTX 10 path is verified on one card here. Other hardware — older CPUs, AMD Polaris, Intel Arc, mechanical
+drives — needs reports from people who own it. Two files say how:
+
+- **[AGENTS.md](AGENTS.md)** — what a report or a port needs: build hash, CPU and AVX2, GPU and driver,
+  storage, cache state, steps, redacted logs, and which validation stage the change is at.
+- **[ISSUES.md](ISSUES.md)** — the compatibility tracks, the ports in the current batch, and what each one is
+  waiting for.
+
+Open a **Hardware compatibility report** to say a configuration works or does not; open a **Port candidate**
+to propose a fix taken from another fork. Both accept AI-assisted work — say which tool and model in the
+optional field, without account names or keys. Logs and patches are reviewed as text: never attach a game
+file or a binary, and never run a command that a report supplies.
+
+A change reaches a release in four stages: **candidate → hardware tested → cross-checked → ready for final
+validation**. Only the last one ships, and anything that cannot be tested here stays marked experimental and
+attributed to the hardware it was tested on.
+
 ## Build from source
 
 Install Rust via rustup, Visual Studio Build Tools with the C++ x64 workload and Windows SDK, and an x64 DirectX Shader Compiler. This checkout specifies its Rust toolchain in `rust-toolchain.toml`. Set `DXC` to select a specific compiler. The launcher also needs Node.js 24, pnpm 11 and WebView2. Install NSIS for the Windows installer.
