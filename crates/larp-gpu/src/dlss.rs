@@ -163,10 +163,12 @@ pub fn render_pools_ready(width: u32, height: u32) {
 }
 
 /// Series S needs the enlarged pools even when the output is a stock size.
-/// Limit native mode to the output presets through 1440p.
+/// Limit native mode to the output presets through 1440p. The guard is
+/// about the render target's size and the pools behind it, not which PC
+/// upscaler answers, so FSR's native mode takes the same sizes as DLSS's.
 fn native_allowed(console: Console, upscaler: u32, output: Option<(u32, u32)>) -> bool {
     console == Console::SeriesX
-        || (upscaler == DLSS
+        || (matches!(upscaler, DLSS | FSR)
             && matches!(output, Some((1280, 720 | 800) | (1664, 936) | (1680, 1050) | (1920, 1080 | 1200) | (2560, 1440))))
 }
 
@@ -300,7 +302,8 @@ fn taken() -> u64 {
 pub fn render_frame_begins() {
     let request = RESET_REQUEST.load(Relaxed);
     let taken = TAKEN.load(Relaxed);
-    if request != 0 && taken != NOT_TAKEN && taken != asked_for() {
+    let scale_waits = own_scale_waits(upscaler_of(taken), OWN_SCALE.load(Relaxed), OWN_TAKEN.load(Relaxed));
+    if request != 0 && taken != NOT_TAKEN && (taken != asked_for() || scale_waits) {
         // SAFETY: the title's global in its mapped image, a byte its own
         // code sets to 1 (`frame_reset_request`) and reads on its update
         // and render threads.
@@ -343,6 +346,7 @@ pub fn resetting() {
     SIZES.store(0, Relaxed);
     crate::slotfree::frame_reset();
     crate::rr::reset_guides(None);
+    OWN_TAKEN.store(OWN_SCALE.load(Relaxed), Relaxed);
     let asked = asked_for();
     let active = wanted() && NOT_USED.get().is_none() && upscaler_of(asked) != OWN;
     crate::mip_bias::set_scale(active.then(|| f32::from_bits(asked as u32)));
@@ -380,7 +384,7 @@ pub fn render_size(width: i32, height: i32) -> (i32, i32) {
         if !SAID.swap(true, Relaxed) {
             tracing::warn!(
                 width, height, upscaler = name(upscaler_of(selected)),
-                "Series S native mode unavailable. Using Quality. DLAA requires DLSS, scale 1.0 \
+                "Series S native mode unavailable. Using Quality. Native mode needs DLSS or FSR, scale 1.0 \
                  and verified render pools at a supported output up to 2560x1440."
             );
         }
@@ -419,6 +423,101 @@ fn scaled_size(width: i32, height: i32, scale: f32, backend: u32) -> (i32, i32) 
         lines.min(output / unit).max(1) * unit
     };
     (side(width), side(height))
+}
+
+/// The title's render scale as the settings set it, for its own temporal
+/// upscaler (TAA2): the numerator in the high half, the denominator in the
+/// low; 0 while the settings leave it at the title's, which is two thirds
+/// of the output whatever the scale says.
+static OWN_SCALE: AtomicU64 = AtomicU64::new(0);
+/// [`OWN_SCALE`] as the title's last frame reset took it.
+static OWN_TAKEN: AtomicU64 = AtomicU64::new(0);
+
+/// Whether the title's own upscaler, answering, still has its sizes from
+/// another render scale than the settings ask: its frame reset is then
+/// asked for ([`render_frame_begins`]). The title's settings manager asks
+/// for one only when the value in its block changes, and the console
+/// default leaves the block as it was (1/1 to the console default changes
+/// nothing there).
+fn own_scale_waits(upscaler: u32, scale: u64, taken: u64) -> bool {
+    upscaler == OWN && scale != taken
+}
+
+/// Asks for a render size of `numerator / denominator` of the output size
+/// on the title's own upscaler, or (`None`) for the title's own two thirds.
+/// From any thread, taken at the title's next frame reset.
+pub fn ask_own_scale(ratio: Option<(u32, u32)>) {
+    let packed = match ratio {
+        Some((n, d)) if n > 0 && d > 0 && n <= d => u64::from(n) << 32 | u64::from(d),
+        _ => 0,
+    };
+    OWN_SCALE.store(packed, Relaxed);
+}
+
+/// Whether the settings ask for a render scale of the title's own upscaler
+/// (for the log: the title's own two thirds is otherwise in effect).
+pub fn own_scale_asked() -> bool {
+    OWN_SCALE.load(Relaxed) != 0
+}
+
+/// The render size and the size it resolves to for an output of `width` x
+/// `height` on the title's own upscaler, if the settings set its render
+/// scale: each render side the output's times the scale as the title works
+/// it out (`numerator * side / denominator`, rounding down), resolved to
+/// the whole output as FidelityFX's is.
+pub fn own_sizes(width: i32, height: i32) -> Option<((i32, i32), (i32, i32))> {
+    own_sizes_at(OWN_SCALE.load(Relaxed), width, height)
+}
+
+fn own_sizes_at(packed: u64, width: i32, height: i32) -> Option<((i32, i32), (i32, i32))> {
+    if packed == 0 || width <= 0 || height <= 0 {
+        return None;
+    }
+    let (n, d) = (i64::from((packed >> 32) as u32), i64::from(packed as u32));
+    let side = |output: i32| ((n * i64::from(output)) / d).clamp(1, i64::from(output)) as i32;
+    Some(((side(width), side(height)), (width, height)))
+}
+
+#[cfg(test)]
+mod own_scale_tests {
+    use super::{DLSS, OWN, own_scale_waits, own_sizes_at};
+
+    #[test]
+    fn a_scale_change_the_block_does_not_show_still_resets_the_frame() {
+        // 1/1 to the console default: the title's block holds 1/1 both ways.
+        assert!(own_scale_waits(OWN, 0, packed(1, 1)));
+        assert!(own_scale_waits(OWN, packed(1, 1), 0));
+        assert!(!own_scale_waits(OWN, packed(1, 1), packed(1, 1)));
+        // DLSS or FSR answering: the own upscaler's scale is not used.
+        assert!(!own_scale_waits(DLSS, packed(1, 1), 0));
+    }
+
+    fn packed(n: u64, d: u64) -> u64 {
+        n << 32 | d
+    }
+
+    #[test]
+    fn the_titles_own_two_thirds_is_kept_while_nothing_is_set() {
+        assert_eq!(own_sizes_at(0, 2560, 1440), None);
+    }
+
+    #[test]
+    fn one_to_one_renders_the_whole_output() {
+        assert_eq!(own_sizes_at(packed(1, 1), 2560, 1440), Some(((2560, 1440), (2560, 1440))));
+    }
+
+    #[test]
+    fn a_part_is_of_the_output_not_of_two_thirds_of_it() {
+        // 2/3 of 1440p, not 2/3 of the title's 1706x960.
+        assert_eq!(own_sizes_at(packed(2, 3), 2560, 1440), Some(((1706, 960), (2560, 1440))));
+        assert_eq!(own_sizes_at(packed(1, 2), 2560, 1440), Some(((1280, 720), (2560, 1440))));
+        assert_eq!(own_sizes_at(packed(29, 30), 3840, 2160), Some(((3712, 2088), (3840, 2160))));
+    }
+
+    #[test]
+    fn no_output_size_is_left_to_the_title() {
+        assert_eq!(own_sizes_at(packed(1, 1), 0, 1440), None);
+    }
 }
 
 // FidelityFX API constants (`ffx_api.h`, `ffx_upscale.h`).
@@ -2120,18 +2219,21 @@ mod tests {
     }
 
     #[test]
-    fn series_s_native_requires_checked_pools_dlss_and_an_exact_supported_output() {
+    fn series_s_native_requires_checked_pools_a_pc_upscaler_and_an_exact_supported_output() {
         let s = Console::SeriesS;
         for (w, h) in [(1280, 720), (1280, 800), (1664, 936), (1680, 1050), (1920, 1080), (1920, 1200), (2560, 1440)] {
             assert_eq!(resolved_scale(1.0, s, DLSS, Some((w, h))), 1.0);
+            assert_eq!(resolved_scale(1.0, s, FSR, Some((w, h))), 1.0);
             assert_eq!(scaled_size(w as i32, h as i32, 1.0, DLSS), (w as i32, h as i32));
         }
         for output in [None, Some((0, 0)), Some((2560, 1600)), Some((3840, 2160))] {
             assert!(!native_allowed(s, DLSS, output));
+            assert!(!native_allowed(s, FSR, output));
             assert_eq!(resolved_scale(1.0, s, DLSS, output), QUALITY);
+            assert_eq!(resolved_scale(1.0, s, FSR, output), QUALITY);
         }
         let ok = Some((1280, 720));
-        for backend in [OWN, FSR, XESS] {
+        for backend in [OWN, XESS] {
             assert_eq!(resolved_scale(1.0, s, backend, ok), QUALITY);
         }
         for scale in [0.98, 0.99] {

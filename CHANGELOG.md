@@ -1,3 +1,22 @@
+## 0.8.1 - Native rendering: the render scale works with the upscaler off, and FSR's native mode
+
+- **The render scale now counts with the upscaler off.** The title's own
+  temporal upscaler wrote its render and resolve sizes from its own 0.6667
+  scale over the frame reset's, so the render scale in the settings did
+  nothing on that path and 1/1 always rendered 1280x720, upscaled. Both sizes
+  are detoured (larp #5288) and the scale the settings - or `LARP_RENDER_SCALE`,
+  `1/1`, `2/3`, `0.5` - asks for is applied as a part of the output size.
+  Measured on the GTX 1080 Ti: `the title's own renders at 1920x1080 of a
+  1920x1080 output`, 20.0 base fps.
+- **FSR's native mode takes the same render sizes as DLSS's.** `upscaler_mode=1.0`
+  with `LARP_UPSCALER=fsr` silently fell back to Quality (two thirds, upscaled to
+  1080p) because native mode was gated to DLSS. The guard is about the render
+  target's size and the pools behind it, both verified at 1920x1080, so FSR now
+  uses it: 1920x1072 render (16-pixel grid) to a 1920x1080 output, 19.0 base fps,
+  (57) shown with the layer's 3x generation.
+- **The pack launcher keeps a profile's upscaler choice.** `Jouer-GTX10.cmd`
+  forced `LARP_UPSCALER=fsr` over the profile's own value, as it already avoids
+  doing for display mode and prompts.
 ## 0.8.0 - Rebased on VODKA v0.7.0 (Radeon support, background saves, camera controls)
 
 ### The rebase
