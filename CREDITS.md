@@ -60,6 +60,14 @@ These projects are credited in VODKA's own credit list; their code, fixes or ref
 
 Third-party runtime components keep their own licenses: FSR 3.1 (AMD), DLSS/Streamline (NVIDIA), SDL3 (zlib), and the DirectX Shader Compiler (LLVM/Microsoft).
 
+## Community tools
+
+These tools are not part of the layer's source, but they were used or referenced by the V100 community notes and test profile:
+
+- **PascalVODKA** — the fork, release packaging and launcher used for the test bench; credited above: [CheatoOfficial/pascalvodka](https://github.com/CheatoOfficial/pascalvodka).
+- **OptiScaler** — upscaler and shader override tooling used alongside the test profile: [optiscaler/OptiScaler](https://github.com/optiscaler/OptiScaler).
+- **FSR4 shader performance overrides** — the FSR4 override DLL release referenced by the test profile: [dll-2026-11-22](https://github.com/zgauthier2000/fsr4-shader-performance-overrides/releases/tag/dll-2026-11-22).
+
 ## Game files
 
 No game files, game code, game assets, saves, caches or proprietary SDK binaries are shipped in this repository. Supply your own copy of the title. Everything here is the compatibility layer's own source and replacement shaders.

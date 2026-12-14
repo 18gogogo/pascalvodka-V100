@@ -1,3 +1,9 @@
+<p align="center">
+  <a href="https://buymeacoffee.com/tenantreview">
+    <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="60">
+  </a>
+</p>
+
 # PascalVODKA-V100
 
 **VODKA for NVIDIA GTX 10 (Pascal) cards.** An unofficial fork of [VODKA](https://github.com/skuza-oss/vodka) that carries the GTX 10 support of [pascal-gtx10](https://github.com/cicicitroen/pascal-gtx10): mesh-shader emulation on cards that have no mesh shaders, a live-tunable indirect-light stand-in, clean ray misses, frame generation on any card, and the pack's Pascal-specific fixes.
@@ -15,6 +21,14 @@ All documentation in this repository is **English only**.
 - **larp** — the Xbox Series compatibility layer both are built on: [larpcity/larp](https://github.com/larpcity/larp)
 - **Current base** - VODKA **v0.7.0** (PascalVODKA 0.8.1). See [CHANGELOG.md](CHANGELOG.md) for what was taken and what was kept.
 - **Tracking upstream** — remotes, branches, merge steps and conflict hotspots: [UPSTREAM.md](UPSTREAM.md)
+
+## Acknowledgements
+
+The V100 community notes and test profile in this repository also thank:
+
+- [CheatoOfficial/pascalvodka](https://github.com/CheatoOfficial/pascalvodka) for the PascalVODKA fork, release packaging and launcher used for the test bench.
+- [OptiScaler](https://github.com/optiscaler/OptiScaler) for the upscaler and shader override tooling used alongside the test profile.
+- [FSR4 shader performance overrides](https://github.com/zgauthier2000/fsr4-shader-performance-overrides/releases/tag/dll-2026-11-22) for the FSR4 override DLL release referenced by the test profile.
 
 ## What this fork adds
 
