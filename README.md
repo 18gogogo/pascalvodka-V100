@@ -270,6 +270,13 @@ A change reaches a release in four stages: **candidate → hardware tested → c
 validation**. Only the last one ships, and anything that cannot be tested here stays marked experimental and
 attributed to the hardware it was tested on.
 
+### Community tuning notes
+
+[V100 + low-CPU host tuning notes](docs/v100/README.md) — experimental notes from one V100 host:
+20 real x 3x cadence, 60/120 Hz comparison, background load, Defender exclusions, portable USB
+drives and rollback. Documentation and original helper scripts only; no game files, saves,
+caches, logs or personal paths.
+
 ## Build from source
 
 Install Rust via rustup, Visual Studio Build Tools with the C++ x64 workload and Windows SDK, and an x64 DirectX Shader Compiler. This checkout specifies its Rust toolchain in `rust-toolchain.toml`. Set `DXC` to select a specific compiler. The launcher also needs Node.js 24, pnpm 11 and WebView2. Install NSIS for the Windows installer.
