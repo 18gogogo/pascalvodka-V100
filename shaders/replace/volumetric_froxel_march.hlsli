@@ -10,6 +10,13 @@
 
 #define P precise
 
+// A card without the ray-traced local-light shadows has no occluder in the
+// shadow map a light is tested against: the miss form reports every ray as
+// missing. The fog then carries each lamp at full strength to the end of its
+// range, which reads as a starburst from every light at night (and as shafts
+// through walls). Surfaces keep the whole light; the fog keeps this part.
+static const float kLocalLightFog = 0.5f;
+
 cbuffer UserData : register(b0, space0)
 {
     uint4 ud[2];
@@ -1296,6 +1303,7 @@ void march_segment(
                     sh_v = mad(mul_legacy(asfloat(0x3b808081u), raw_sh - 1.0f), sh_strength_b, 1.0f);
                 }
                 float att_sh = mul_legacy(mad(mul_legacy(asfloat(0x3b808081u), sh_v - 1.0f), sh_strength_b, 1.0f), att);
+                att_sh = mul_legacy(att_sh, kLocalLightFog);
                 if (att_sh != 0.0f)
                 {
                     float dot_ld = mad(rel_l.z, ldir_w.z, mad(rel_l.y, ldir_w.y, rel_l.x * ldir_w.x));
