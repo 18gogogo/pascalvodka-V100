@@ -1,16 +1,13 @@
-## 0.8.2 - Night light shafts, and a benchmark mode
+## 0.8.2 - A benchmark mode
 
-- **Night light shafts**: with no ray-traced local-light shadows the miss form
-  reports every shadow ray as missing, so the froxel light-march's shadow test
-  never attenuated a light: each lamp's fog reached the end of its range and
-  every bright light at night read as a starburst, through walls (issues #29,
-  #30). The in-scatter is now scaled at that seam; surface lighting is
-  untouched, so lamps still light the road and walls as before. Measured at
-  night on the GTX 1080 Ti: no flares at a lamp-heavy forecourt, fps unchanged.
 - **Benchmark mode**: `scripts/bench.ps1` reads a repeatable window from the
   layer's per-frame log (`LARP_HITCH_MS=1`): base fps, p50/p95/p99, 1% low,
   max, draws and the frame-time split. `-Compare a,b` prints the delta and
-  warns when the two runs are not the same scene.
+  warns when the two runs are not the same scene. It ships in the zip.
+- **Not taken: the froxel light-march's local-light scale.** That replacement
+  (`6697dff15287e544.compute`) is retired since 0.6.1, so it is not shipped or
+  loaded; the night shafts come from the title's own shader through the
+  translated emit, and that is the seam to change. Issue #30 stays open.
 
 ## 0.8.1 - Native rendering: the render scale works with the upscaler off, and FSR's native mode
 
