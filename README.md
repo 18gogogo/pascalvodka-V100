@@ -2,6 +2,7 @@
   <a href="https://buymeacoffee.com/tenantreview">
     <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="60">
   </a>
+  <img width="3619" height="2487" alt="IMG_20261215_090328" src="https://github.com/user-attachments/assets/6b0a4acc-2ac8-4bb4-931b-49450224b507" />
 </p>
 
 # PascalVODKA-V100
